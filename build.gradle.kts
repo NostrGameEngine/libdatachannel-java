@@ -17,6 +17,8 @@ tasks.wrapper {
     distributionType = Wrapper.DistributionType.ALL
 }
 
+apply(from = "gradle/nge-release-repositories.gradle")
+
 fun extractLibDataChannelVersion(): String {
     val regex = """#define\s+RTC_VERSION\s+"([^"]+)"""".toRegex()
     val headerPath = project.layout.projectDirectory
@@ -712,6 +714,13 @@ val mavenCentralDeploy by tasks.registering(DefaultTask::class) {
     }
 }
 
+val publishToNgeRegistry by tasks.registering(DefaultTask::class) {
+    group = "publishing"
+    for (project in allprojects) {
+        dependsOn(project.tasks.withType<PublishToMavenRepository>().matching { it.repository.name == "ngeRegistry" })
+    }
+}
+
 val publishReleaseCandidate by tasks.registering(DefaultTask::class) {
     group = "publishing"
     if (releaseCandidate) {
@@ -736,6 +745,9 @@ val githubActions by tasks.registering(DefaultTask::class) {
     } else if (deployRelease || deploySnapshot) {
         logger.lifecycle("Job in $ref will deploy!")
         dependsOn(mavenCentralDeploy)
+        if (!providers.gradleProperty("ngeRegistryToken").orNull.isNullOrBlank()) {
+            dependsOn(publishToNgeRegistry)
+        }
     } else {
         logger.lifecycle("Job will only build!")
         dependsOn(tasks.assemble)

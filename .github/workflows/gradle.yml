@@ -274,6 +274,7 @@ jobs:
         MAVEN_CENTRAL_PORTAL_PASSWORD: ${{ !inputs.release_candidate && secrets.SONATYPE_PASSWORD || '' }}
         ORG_GRADLE_PROJECT_ngeStagingUsername: ${{ inputs.release_candidate && secrets.NGE_STAGING_USERNAME || '' }}
         ORG_GRADLE_PROJECT_ngeStagingPassword: ${{ inputs.release_candidate && secrets.NGE_STAGING_PASSWORD || '' }}
+        ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ !inputs.release_candidate && (github.event_name == 'release' || (github.event_name == 'push' && vars.NGE_PUBLISH_SNAPSHOTS == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))) && secrets.NGE_MAVEN_PUBLISH_TOKEN || '' }}
         NGE_PUBLISH_SNAPSHOTS: ${{ vars.NGE_PUBLISH_SNAPSHOTS }}
         LIBDATACHANNEL_JAVA_GROUP_OVERRIDE: ${{ vars.LIBDATACHANNEL_JAVA_GROUP_OVERRIDE   }}
 

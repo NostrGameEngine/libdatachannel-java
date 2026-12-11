@@ -30,6 +30,14 @@ fun extractLibDataChannelVersion(): String {
 
 fun produceVersion(): String {
     val libDataChannelVersion = extractLibDataChannelVersion()
+    if (System.getenv("GITHUB_EVENT_NAME") == "release") {
+        val releaseVersion = System.getenv("GITHUB_REF")?.removePrefix("refs/tags/")?.removePrefix("v")
+        val pattern = Regex("""${Regex.escape(libDataChannelVersion)}(?:\.\d+|\.nge\d+)?""")
+        require(releaseVersion != null && pattern.matches(releaseVersion)) {
+            "The GitHub release version must match the bundled libdatachannel version ($libDataChannelVersion)."
+        }
+        return releaseVersion
+    }
     val hasTags = try {
         project.providers.exec {
             commandLine("git", "tag")
@@ -692,10 +700,13 @@ val mavenCentralDeploy by tasks.registering(DefaultTask::class) {
 
 val githubActions by tasks.registering(DefaultTask::class) {
     group = "publishing"
-    val deployRefPattern = """^refs/(?:tags/v?\d+\.\d+\.\d+(?:\.\d+|\.nge(?:\d+)?)?|heads/main)$""".toRegex()
     val ref = System.getenv("GITHUB_REF")?.ifBlank { null }?.trim()
+    val event = System.getenv("GITHUB_EVENT_NAME")
+    val deployRelease = event == "release" && ref?.startsWith("refs/tags/") == true && !isSnapshot
+    val deploySnapshot = event == "push" && ref in listOf("refs/heads/main", "refs/heads/master") &&
+        System.getenv("NGE_PUBLISH_SNAPSHOTS") == "true" && isSnapshot
 
-    if (ref != null && deployRefPattern.matches(ref)) {
+    if (deployRelease || deploySnapshot) {
         logger.lifecycle("Job in $ref will deploy!")
         dependsOn(mavenCentralDeploy)
     } else {

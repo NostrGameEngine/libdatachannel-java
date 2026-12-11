@@ -4,6 +4,8 @@ on:
   push:
     branches: [ '**' ]
     tags: [ '*' ]
+  release:
+    types: [published]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -262,6 +264,7 @@ jobs:
         ORG_GRADLE_PROJECT_mavenCentralSnapshotsPassword: ${{ secrets.SONATYPE_PASSWORD }}
         MAVEN_CENTRAL_PORTAL_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
         MAVEN_CENTRAL_PORTAL_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        NGE_PUBLISH_SNAPSHOTS: ${{ vars.NGE_PUBLISH_SNAPSHOTS }}
         LIBDATACHANNEL_JAVA_GROUP_OVERRIDE: ${{ vars.LIBDATACHANNEL_JAVA_GROUP_OVERRIDE   }}
 
   build-ios:

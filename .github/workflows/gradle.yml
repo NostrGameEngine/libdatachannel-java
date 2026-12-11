@@ -9,6 +9,14 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_candidate:
+        type: boolean
+        default: false
+
+env:
+  ORG_GRADLE_PROJECT_releaseCandidate: ${{ inputs.release_candidate || 'false' }}
 
 jobs:
   test-linux:
@@ -213,7 +221,7 @@ jobs:
     - test-linux
     - test-windows
     runs-on: ubuntu-latest
-    environment: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') ) && 'sonatype-central' || null }}
+    environment: ${{ inputs.release_candidate && 'release-candidate' || ((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && 'sonatype-central' || null) }}
     steps:
     - uses: actions/checkout@v6
       with:
@@ -258,12 +266,14 @@ jobs:
         )
         ./gradlew --no-configuration-cache :githubActions :packageNativeForMacosArm64 :packageNativeForMacosX8664 :packageNativeForIos "${prebuilts[@]}"
       env:
-        GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-        GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        ORG_GRADLE_PROJECT_mavenCentralSnapshotsUsername: ${{ secrets.SONATYPE_USERNAME }}
-        ORG_GRADLE_PROJECT_mavenCentralSnapshotsPassword: ${{ secrets.SONATYPE_PASSWORD }}
-        MAVEN_CENTRAL_PORTAL_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-        MAVEN_CENTRAL_PORTAL_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        GPG_PRIVATE_KEY: ${{ !inputs.release_candidate && secrets.GPG_PRIVATE_KEY || '' }}
+        GPG_PASSPHRASE: ${{ !inputs.release_candidate && secrets.GPG_PASSPHRASE || '' }}
+        ORG_GRADLE_PROJECT_mavenCentralSnapshotsUsername: ${{ !inputs.release_candidate && secrets.SONATYPE_USERNAME || '' }}
+        ORG_GRADLE_PROJECT_mavenCentralSnapshotsPassword: ${{ !inputs.release_candidate && secrets.SONATYPE_PASSWORD || '' }}
+        MAVEN_CENTRAL_PORTAL_USERNAME: ${{ !inputs.release_candidate && secrets.SONATYPE_USERNAME || '' }}
+        MAVEN_CENTRAL_PORTAL_PASSWORD: ${{ !inputs.release_candidate && secrets.SONATYPE_PASSWORD || '' }}
+        ORG_GRADLE_PROJECT_ngeStagingUsername: ${{ inputs.release_candidate && secrets.NGE_STAGING_USERNAME || '' }}
+        ORG_GRADLE_PROJECT_ngeStagingPassword: ${{ inputs.release_candidate && secrets.NGE_STAGING_PASSWORD || '' }}
         NGE_PUBLISH_SNAPSHOTS: ${{ vars.NGE_PUBLISH_SNAPSHOTS }}
         LIBDATACHANNEL_JAVA_GROUP_OVERRIDE: ${{ vars.LIBDATACHANNEL_JAVA_GROUP_OVERRIDE   }}
 

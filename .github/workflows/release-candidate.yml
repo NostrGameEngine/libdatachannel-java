@@ -1,0 +1,21 @@
+name: Publish release candidate
+run-name: Candidate ${{ inputs.request }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request: {type: string, required: true}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'NostrGameEngine/libdatachannel-java' && github.ref_type == 'tag' && endsWith(github.ref_name, '-RC')
+    uses: ./.github/workflows/gradle.yml
+    with:
+      release_candidate: true

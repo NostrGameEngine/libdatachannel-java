@@ -28,8 +28,20 @@ fun extractLibDataChannelVersion(): String {
     return match.groupValues[1]
 }
 
+val releaseCandidate = providers.gradleProperty("releaseCandidate").map { it.toBoolean() }.getOrElse(false)
+
 fun produceVersion(): String {
     val libDataChannelVersion = extractLibDataChannelVersion()
+    if (releaseCandidate) {
+        val tag = System.getenv("GITHUB_REF_NAME")?.takeIf { it.endsWith("-RC") }
+        val candidateVersion = providers.gradleProperty("releaseVersion").orNull
+            ?: tag?.removePrefix("v")?.removeSuffix("-RC")
+        val pattern = Regex("""${Regex.escape(libDataChannelVersion)}(?:\.\d+|\.nge\d+)?""")
+        require(candidateVersion != null && pattern.matches(candidateVersion)) {
+            "Set -PreleaseVersion to a final version matching bundled libdatachannel ($libDataChannelVersion)."
+        }
+        return candidateVersion
+    }
     if (System.getenv("GITHUB_EVENT_NAME") == "release") {
         val releaseVersion = System.getenv("GITHUB_REF")?.removePrefix("refs/tags/")?.removePrefix("v")
         val pattern = Regex("""${Regex.escape(libDataChannelVersion)}(?:\.\d+|\.nge\d+)?""")
@@ -665,6 +677,7 @@ deploy {
 }
 
 tasks.deploy {
+    enabled = !releaseCandidate
     for (project in allprojects) {
         val publishTasks = project.tasks
             .withType<PublishToMavenRepository>()
@@ -674,6 +687,7 @@ tasks.deploy {
 
 val mavenCentralDeploy by tasks.registering(DefaultTask::class) {
     group = "publishing"
+    if (releaseCandidate) return@registering
     if (!isSnapshot) dependsOn(verifyReleaseSources)
 
     val repo = if (isSnapshot) {
@@ -698,6 +712,17 @@ val mavenCentralDeploy by tasks.registering(DefaultTask::class) {
     }
 }
 
+val publishReleaseCandidate by tasks.registering(DefaultTask::class) {
+    group = "publishing"
+    if (releaseCandidate) {
+        dependsOn(verifyReleaseSources)
+        for (project in allprojects) {
+            dependsOn(project.tasks.withType<PublishToMavenRepository>()
+                .matching { it.repository.name == "ngeStaging" })
+        }
+    }
+}
+
 val githubActions by tasks.registering(DefaultTask::class) {
     group = "publishing"
     val ref = System.getenv("GITHUB_REF")?.ifBlank { null }?.trim()
@@ -706,7 +731,9 @@ val githubActions by tasks.registering(DefaultTask::class) {
     val deploySnapshot = event == "push" && ref in listOf("refs/heads/main", "refs/heads/master") &&
         System.getenv("NGE_PUBLISH_SNAPSHOTS") == "true" && isSnapshot
 
-    if (deployRelease || deploySnapshot) {
+    if (releaseCandidate) {
+        dependsOn(publishReleaseCandidate)
+    } else if (deployRelease || deploySnapshot) {
         logger.lifecycle("Job in $ref will deploy!")
         dependsOn(mavenCentralDeploy)
     } else {

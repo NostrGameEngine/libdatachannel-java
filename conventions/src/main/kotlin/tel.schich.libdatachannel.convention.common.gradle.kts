@@ -38,9 +38,27 @@ tasks.withType<JavaCompile>().configureEach {
     )
 }
 
+val releaseCandidate = providers.gradleProperty("releaseCandidate").map { it.toBoolean() }.getOrElse(false)
+val development = !releaseCandidate && System.getenv("GITHUB_EVENT_NAME") != "release"
+
 repositories {
+    if (development) {
+        mavenLocal()
+        maven("https://central.sonatype.com/repository/maven-snapshots/") {
+            mavenContent { snapshotsOnly() }
+        }
+        maven("https://maven.ngengine.org/snapshots/") {
+            content { includeGroupByRegex("""org\.ngengine(\..*)?""") }
+            mavenContent { snapshotsOnly() }
+        }
+    }
+    if (development || releaseCandidate) {
+        maven("https://maven.ngengine.org/staging/") {
+            content { includeGroupByRegex("""org\.ngengine(\..*)?""") }
+            mavenContent { releasesOnly() }
+        }
+    }
     mavenCentral()
-    mavenLocal()
 }
 
 tasks.withType<Jar>().configureEach {
@@ -57,6 +75,14 @@ dependencies {
 
 publishing {
     repositories {
+        if (releaseCandidate) {
+            maven {
+                name = "ngeStaging"
+                url = uri("https://maven.ngengine.org/staging/")
+                credentials(PasswordCredentials::class)
+            }
+            return@repositories
+        }
         maven {
             name = Constants.SNAPSHOTS_REPO
             url = uri("https://central.sonatype.com/repository/maven-snapshots/")
